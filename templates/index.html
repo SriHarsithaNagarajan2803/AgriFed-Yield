@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriFed-Yield | Federated Crop Yield Prediction Platform</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet Interactive Field Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+
+        /* Accessible Navbar Indicator (non-color underline + contrast) */
+        .nav-link {
+            position: relative;
+            padding: 0.5rem 0.85rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .nav-link:hover {
+            color: #ffffff;
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .nav-link[aria-current="page"] {
+            color: #ffffff;
+            background-color: rgba(16, 185, 129, 0.22);
+        }
+        .nav-link[aria-current="page"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 0.5rem 0;
+            border-block-end: 3px solid #34d399;
+        }
+
+        /* Responsive Navbar Pattern */
+        .header-inner > * {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .site-header .site-menu[popover] {
+            position: fixed;
+            inset: auto;
+            inset-block-start: 4.5rem;
+            inset-inline-end: 1rem;
+            inline-size: min(85dvw, 20rem);
+            max-block-size: calc(100dvh - 6rem);
+            overflow: auto;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+        .site-header.is-wide .menu-button { display: none; }
+        .site-header.is-wide .site-menu {
+            position: static;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            inline-size: auto;
+            max-block-size: none;
+            overflow: visible;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+        .site-header.is-wide .site-menu::backdrop { display: none; }
+
+        /* Tabs Indicator (color + border underline) */
+        [role="tab"] {
+            position: relative;
+        }
+        [role="tab"][aria-selected="true"] {
+            color: #065f46;
+            background-color: #ecfdf5;
+        }
+        [role="tab"][aria-selected="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0;
+            border-block-end: 3px solid #059669;
+        }
+
+        /* Responsive Table with Container Query */
+        .table-wrapper {
+            overflow: auto;
+            max-inline-size: 100%;
+            max-block-size: min(480px, 72dvh);
+            container-type: inline-size;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .data-table thead {
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 2;
+            background: #f1f5f9;
+        }
+        .data-table tbody th {
+            position: sticky;
+            inset-inline-start: 0;
+            background: #ffffff;
+            z-index: 1;
+        }
+
+        @container (width < 640px) {
+            .responsive-cards, .responsive-cards thead, .responsive-cards tbody,
+            .responsive-cards tr, .responsive-cards th, .responsive-cards td {
+                display: block;
+            }
+            .responsive-cards thead { display: none; }
+            .responsive-cards tr {
+                margin-block-end: 0.75rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 0.65rem;
+                background: #ffffff;
+                padding: 0.5rem;
+            }
+            .responsive-cards tbody th {
+                position: sticky;
+                inset-block-start: 0;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                padding: 0.5rem;
+            }
+            .responsive-cards td {
+                display: flex;
+                justify-content: space-between;
+                gap: 0.5rem;
+                padding: 0.35rem 0.5rem;
+                border-bottom: 1px dashed #f1f5f9;
+            }
+            .responsive-cards td::before {
+                content: attr(data-label) ": ";
+                font-weight: 600;
+                color: #475569;
+            }
+        }
+
+        /* Native Dialog Modal Scroll Prevention & Backdrop */
+        dialog:modal {
+            overscroll-behavior: contain;
+            border: 1px solid #cbd5e1;
+            border-radius: 1rem;
+            padding: 0;
+            max-inline-size: min(92dvw, 34rem);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+        }
+        dialog::backdrop {
+            background: rgba(15, 23, 42, 0.55);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+
+        /* Accessible focus ring & Form controls */
+        :focus-visible {
+            outline: 3px solid #0284c7;
+            outline-offset: 2px;
+        }
+        input:user-invalid, select:user-invalid {
+            border-color: #dc2626;
+        }
+        #farmMap {
+            height: 360px;
+            border-radius: 0.85rem;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header id="siteHeader" class="site-header is-wide bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="header-inner max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex justify-between items-center gap-4">
+            <a href="#predictor" onclick="switchSection('predictor'); return false;" class="flex items-center space-x-3 text-white no-underline">
+                <span class="text-2xl" aria-hidden="true">🌾</span>
+                <div>
+                    <span class="text-lg font-extrabold tracking-tight flex items-center gap-2">
+                        AgriFed-Yield
+                        <span class="text-[11px] bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 px-2 py-0.5 rounded-full font-semibold">SQLite + Edge AI</span>
+                    </span>
+                    <span class="block text-[11px] text-slate-300">Collaborative Federated Crop Yield Platform</span>
+                </div>
+            </a>
+
+            <nav class="site-nav" aria-label="Primary">
+                <button
+                    class="menu-button inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm font-semibold text-white"
+                    type="button"
+                    popovertarget="site-menu"
+                    popovertargetaction="toggle"
+                    aria-controls="site-menu"
+                >
+                    <span aria-hidden="true">☰</span>
+                    <span>Menu</span>
+                </button>
+
+                <ul id="site-menu" class="site-menu list-none">
+                    <li><button type="button" class="nav-link" data-section="predictor" aria-current="page" onclick="switchSection('predictor')">Yield Predictor</button></li>
+                    <li><button type="button" class="nav-link" data-section="farms" onclick="switchSection('farms')">Farm Nodes &amp; Map</button></li>
+                    <li><button type="button" class="nav-link" data-section="database" onclick="switchSection('database')">Prediction &amp; Telemetry DB</button></li>
+                    <li><button type="button" class="nav-link" data-section="federated" onclick="switchSection('federated')">FL Rounds &amp; Plots</button></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Live Status Toast Banner (aria-live) -->
+    <div id="globalToast" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 hidden max-w-sm bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-700"></div>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+        <!-- Live Database KPI Strip -->
+        <section aria-label="Live system metrics" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">SQLite Database</p>
+                <p id="kpiDbStatus" class="text-base font-extrabold text-emerald-700 mt-1">Connected (Active)</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Persistent local storage</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Edge Farm Nodes</p>
+                <p id="kpiNodes" class="text-xl font-extrabold text-slate-900 mt-1">5 / 5 Online</p>
+                <p class="text-[11px] text-emerald-700 font-medium mt-0.5">(&epsilon;=2.5, &delta;=10⁻⁵)-DP</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Telemetry Logs</p>
+                <p id="kpiTelemetry" class="text-xl font-extrabold text-blue-700 mt-1">4,000</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Stored across edge partitions</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Saved Predictions</p>
+                <p id="kpiPredictions" class="text-xl font-extrabold text-purple-700 mt-1">5</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Exportable CSV records</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm col-span-2 lg:col-span-1">
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Latest Global R²</p>
+                <p id="kpiR2" class="text-xl font-extrabold text-emerald-600 mt-1">0.9728</p>
+                <p id="kpiRmse" class="text-[11px] text-slate-500 mt-0.5">RMSE: 228.93 kg/ha</p>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 1: LIVE YIELD PREDICTOR & PRESCRIPTIVE ADVISORY          -->
+        <!-- =============================================================== -->
+        <section id="sec-predictor" class="app-section space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Left Form (5 cols) -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <h1 id="predict-form-heading" class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <span aria-hidden="true">🌱</span> Farm Telemetry &amp; Prediction Input
+                        </h1>
+                        <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Saves to DB</span>
+                    </div>
+
+                    <form id="predictionForm" aria-labelledby="predict-form-heading" class="mt-4 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="farmer_name" class="block text-xs font-bold text-slate-700 mb-1">Farmer / Staff Name <span aria-hidden="true" class="text-red-600">*</span></label>
+                                <input type="text" id="farmer_name" name="farmer_name" value="Field Staff" required maxlength="80" autocomplete="name" class="w-full min-h-[44px] bg-slate-50 border border-slate-400 rounded-xl px-3 py-2 text-sm text-slate-900">
+                            </div>
+                            <div>
+                                <label for="node_code" class="block text-xs font-bold text-slate-700 mb-1">Edge Farm Node <span aria-hidden="true" class="text-red-600">*</span></label>
+                                <select id="node_code" name="node_code" onchange="applyNodePreset(this.value)" class="w-full min-h-[44px] bg-slate-50 border border-slate-400 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900">
+                                    <option value="Farm_1_Thanjavur">Farm_1_Thanjavur</option>
+                                    <option value="Farm_2_Coimbatore">Farm_2_Coimbatore</option>
+                                    <option value="Farm_3_Madurai">Farm_3_Madurai</option>
+                                    <option value="Farm_4_Salem">Farm_4_Salem</option>
+                                    <option value="Farm_5_Tirunelveli">Farm_5_Tirunelveli</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="crop" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Target Crop</label>
+                            <select id="crop" name="crop" class="w-full min-h-[44px] bg-slate-50 border border-slate-400 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-900">
+                                <option value="Rice" selected>Rice (Paddy)</option>
+                                <option value="Wheat">Wheat</option>
+                                <option value="Maize">Maize</option>
+                                <option value="Cotton">Cotton</option>
+                                <option value="Sugarcane">Sugarcane</option>
+                            </select>
+                        </div>
+
+                        <fieldset class="border border-slate-200 rounded-xl p-3">
+                            <legend class="text-xs font-bold text-emerald-800 uppercase tracking-wider px-1">Soil Chemistry (NPK &amp; pH)</legend>
+                            <div class="grid grid-cols-2 gap-3 mt-1">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="n">Nitrogen (N)</label>
+                                        <span id="n_val" class="font-bold text-slate-900">95 kg/ha</span>
+                                    </div>
+                                    <input type="range" id="n" name="n" min="20" max="150" value="95" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-emerald-600 mt-1" oninput="document.getElementById('n_val').textContent = this.value + ' kg/ha'">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="p">Phosphorus (P)</label>
+                                        <span id="p_val" class="font-bold text-slate-900">48 kg/ha</span>
+                                    </div>
+                                    <input type="range" id="p" name="p" min="10" max="100" value="48" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-emerald-600 mt-1" oninput="document.getElementById('p_val').textContent = this.value + ' kg/ha'">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="k">Potassium (K)</label>
+                                        <span id="k_val" class="font-bold text-slate-900">58 kg/ha</span>
+                                    </div>
+                                    <input type="range" id="k" name="k" min="15" max="140" value="58" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-emerald-600 mt-1" oninput="document.getElementById('k_val').textContent = this.value + ' kg/ha'">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="ph">Soil pH</label>
+                                        <span id="ph_val" class="font-bold text-slate-900">6.8</span>
+                                    </div>
+                                    <input type="range" id="ph" name="ph" min="5.0" max="8.5" step="0.1" value="6.8" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-emerald-600 mt-1" oninput="document.getElementById('ph_val').textContent = this.value">
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="border border-slate-200 rounded-xl p-3">
+                            <legend class="text-xs font-bold text-blue-800 uppercase tracking-wider px-1">Climate &amp; Field Area</legend>
+                            <div class="grid grid-cols-2 gap-3 mt-1">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="temp">Temperature</label>
+                                        <span id="temp_val" class="font-bold text-slate-900">28.5 °C</span>
+                                    </div>
+                                    <input type="range" id="temp" name="temp" min="18" max="42" step="0.5" value="28.5" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-blue-600 mt-1" oninput="document.getElementById('temp_val').textContent = this.value + ' °C'">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="hum">Humidity</label>
+                                        <span id="hum_val" class="font-bold text-slate-900">75 %</span>
+                                    </div>
+                                    <input type="range" id="hum" name="hum" min="35" max="95" value="75" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-blue-600 mt-1" oninput="document.getElementById('hum_val').textContent = this.value + ' %'">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="rain">Rainfall</label>
+                                        <span id="rain_val" class="font-bold text-slate-900">1150 mm</span>
+                                    </div>
+                                    <input type="range" id="rain" name="rain" min="300" max="2100" step="25" value="1150" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-blue-600 mt-1" oninput="document.getElementById('rain_val').textContent = this.value + ' mm'">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-700 font-medium">
+                                        <label for="area">Field Area</label>
+                                        <span id="area_val" class="font-bold text-slate-900">2.5 Ha</span>
+                                    </div>
+                                    <input type="range" id="area" name="area" min="0.5" max="15.0" step="0.5" value="2.5" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer accent-blue-600 mt-1" oninput="document.getElementById('area_val').textContent = this.value + ' Ha'">
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <button id="predictSubmitBtn" type="submit" class="w-full min-h-[48px] bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                            <span aria-hidden="true">🚀</span> Compute &amp; Save Yield Prediction
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Live Analytics (7 cols) -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                        <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <span aria-hidden="true">📊</span> Prediction Output &amp; Yield Analytics
+                            </h2>
+                            <span id="statusBadge" role="status" aria-live="polite" class="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1 rounded-full border border-emerald-200">
+                                Model Ready
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
+                            <div class="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl p-5">
+                                <p class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Predicted Yield Rate</p>
+                                <p id="yieldRate" class="text-3xl font-extrabold text-emerald-950 mt-1">3,842.5 <span class="text-base font-medium text-emerald-700">kg/ha</span></p>
+                                <p class="text-xs text-emerald-700 mt-1 font-medium">&plusmn; 3.2% federated confidence interval</p>
+                            </div>
+
+                            <div class="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-5">
+                                <p class="text-xs font-semibold text-blue-800 uppercase tracking-wider">Total Field Production</p>
+                                <p id="totalTons" class="text-3xl font-extrabold text-blue-950 mt-1">9.61 <span class="text-base font-medium text-blue-700">Metric Tons</span></p>
+                                <p id="areaEcho" class="text-xs text-blue-700 mt-1 font-medium">Estimated for 2.5 Hectares (Rice)</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 bg-amber-50/70 border border-amber-200 rounded-xl p-4">
+                            <h3 class="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                                <span aria-hidden="true">💡</span> Agronomic Prescriptive Recommendations
+                            </h3>
+                            <ul id="advisoryList" class="mt-2 text-xs text-amber-950 space-y-1.5 font-medium">
+                                <li>• Soil fertility and environmental indices are within optimal target bounds.</li>
+                            </ul>
+                        </div>
+
+                        <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-sm" aria-hidden="true">&#10003;</div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Federated Edge Privacy Verified &amp; Logged</p>
+                                    <p class="text-[11px] text-slate-600">Inference executed locally; only prediction summary persisted to SQLite.</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="switchSection('database')" class="text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-300 transition">
+                                View Saved Records &rarr;
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Recent 5 Saved Predictions Preview -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-900">Latest Saved Predictions (Live from SQLite)</h3>
+                            <a href="/api/predictions/export" class="text-xs font-semibold text-blue-700 hover:underline">Download CSV</a>
+                        </div>
+                        <div tabindex="0" role="region" aria-label="Latest predictions preview" class="table-wrapper">
+                            <table class="data-table responsive-cards text-xs text-left">
+                                <thead>
+                                    <tr class="text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                                        <th class="py-2.5 px-3">Staff / Farmer</th>
+                                        <th class="py-2.5 px-3">Edge Node</th>
+                                        <th class="py-2.5 px-3">Crop</th>
+                                        <th class="py-2.5 px-3">Yield (kg/ha)</th>
+                                        <th class="py-2.5 px-3">Total (Tons)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentPredictionsBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 2: REGIONAL FARM NODES & INTERACTIVE FIELD MAP           -->
+        <!-- =============================================================== -->
+        <section id="sec-farms" class="app-section space-y-6" hidden>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Regional Edge Farm Nodes &amp; Interactive Map</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Zoom or click any agricultural node on the map to inspect soil averages, privacy budget, or load defaults into the predictor.</p>
+                    </div>
+                    <button type="button" onclick="openModal('addFarmDialog')" class="min-h-[42px] bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
+                        + Register New Farm Node
+                    </button>
+                </div>
+
+                <!-- Interactive Leaflet Map -->
+                <div id="farmMap" aria-label="Interactive regional farm nodes map"></div>
+                <p id="mapFallbackNote" class="text-xs text-slate-500 hidden">Map tiles unavailable offline — use the node cards below to inspect or toggle nodes.</p>
+
+                <!-- Farm Nodes Table -->
+                <div tabindex="0" role="region" aria-labelledby="farm-nodes-caption" class="table-wrapper mt-4">
+                    <table class="data-table responsive-cards text-xs text-left">
+                        <caption id="farm-nodes-caption" class="sr-only">Registered agricultural edge farm nodes</caption>
+                        <thead>
+                            <tr class="text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-3">Node ID</th>
+                                <th class="py-3 px-3">Agro-Climatic Zone</th>
+                                <th class="py-3 px-3">Coords</th>
+                                <th class="py-3 px-3">Default Crop</th>
+                                <th class="py-3 px-3">Local Records</th>
+                                <th class="py-3 px-3">Avg Yield</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 px-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="farmNodesBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 3: PREDICTION HISTORY & TELEMETRY DATABASE EXPLORER      -->
+        <!-- =============================================================== -->
+        <section id="sec-database" class="app-section space-y-6" hidden>
+            <!-- Prediction History Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Prediction History Database (`predictions` table)</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Search, filter, export to CSV, or manage saved crop yield predictions stored in SQLite.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="/api/predictions/export" class="min-h-[40px] inline-flex items-center px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-xl transition">
+                            ⬇ Export CSV
+                        </a>
+                        <button type="button" onclick="openModal('addTelemetryDialog')" class="min-h-[40px] px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+                            + Log New Edge Sensor Reading
+                        </button>
+                    </div>
+                </div>
+
+                <search>
+                    <form id="predFilterForm" class="flex flex-wrap gap-3 items-end" onsubmit="event.preventDefault(); loadPredictions();">
+                        <div class="flex-1 min-w-[180px]">
+                            <label for="predSearch" class="block text-xs font-bold text-slate-700 mb-1">Search Staff / Node / Crop</label>
+                            <input type="search" id="predSearch" placeholder="e.g. Thanjavur or Rice" class="w-full min-h-[42px] bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-sm">
+                        </div>
+                        <div class="w-40">
+                            <label for="predCropFilter" class="block text-xs font-bold text-slate-700 mb-1">Filter Crop</label>
+                            <select id="predCropFilter" class="w-full min-h-[42px] bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-sm">
+                                <option value="">All Crops</option>
+                                <option value="Rice">Rice</option>
+                                <option value="Wheat">Wheat</option>
+                                <option value="Maize">Maize</option>
+                                <option value="Cotton">Cotton</option>
+                                <option value="Sugarcane">Sugarcane</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="min-h-[42px] px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl">
+                            Apply Filter
+                        </button>
+                    </form>
+                </search>
+
+                <div tabindex="0" role="region" aria-labelledby="predictions-db-caption" class="table-wrapper">
+                    <table class="data-table responsive-cards text-xs text-left">
+                        <caption id="predictions-db-caption" class="sr-only">Saved yield predictions database table</caption>
+                        <thead>
+                            <tr class="text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-3">ID / Time</th>
+                                <th class="py-3 px-3">Staff / Farmer</th>
+                                <th class="py-3 px-3">Edge Node</th>
+                                <th class="py-3 px-3">Crop</th>
+                                <th class="py-3 px-3">NPK &amp; pH</th>
+                                <th class="py-3 px-3">Area</th>
+                                <th class="py-3 px-3">Yield (kg/ha)</th>
+                                <th class="py-3 px-3">Total Tons</th>
+                                <th class="py-3 px-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="predictionsTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Edge Sensor Telemetry Logs Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Edge Farm Sensor Telemetry Logs (`telemetry_logs` table)</h3>
+                        <p class="text-xs text-slate-600 mt-0.5">Raw soil and micro-weather readings stored strictly inside each farm node's local SQLite partition.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="telNodeFilter" class="text-xs font-bold text-slate-700">Node:</label>
+                        <select id="telNodeFilter" onchange="loadTelemetry(0)" class="min-h-[38px] bg-slate-50 border border-slate-300 rounded-lg px-2.5 text-xs font-semibold">
+                            <option value="">All Nodes</option>
+                            <option value="Farm_1_Thanjavur">Farm_1_Thanjavur</option>
+                            <option value="Farm_2_Coimbatore">Farm_2_Coimbatore</option>
+                            <option value="Farm_3_Madurai">Farm_3_Madurai</option>
+                            <option value="Farm_4_Salem">Farm_4_Salem</option>
+                            <option value="Farm_5_Tirunelveli">Farm_5_Tirunelveli</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div tabindex="0" role="region" aria-labelledby="telemetry-db-caption" class="table-wrapper">
+                    <table class="data-table responsive-cards text-xs text-left">
+                        <caption id="telemetry-db-caption" class="sr-only">Local sensor telemetry logs</caption>
+                        <thead>
+                            <tr class="text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-2.5 px-3">Log ID</th>
+                                <th class="py-2.5 px-3">Edge Node</th>
+                                <th class="py-2.5 px-3">Crop</th>
+                                <th class="py-2.5 px-3">N / P / K</th>
+                                <th class="py-2.5 px-3">pH</th>
+                                <th class="py-2.5 px-3">Temp / Hum / Rain</th>
+                                <th class="py-2.5 px-3">Actual Yield</th>
+                                <th class="py-2.5 px-3">Source</th>
+                            </tr>
+                        </thead>
+                        <tbody id="telemetryTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+
+                <div class="flex justify-between items-center text-xs text-slate-600">
+                    <span id="telemetryCountInfo">Showing recent 25 records</span>
+                    <div class="flex gap-2">
+                        <button type="button" id="telPrevBtn" onclick="changeTelPage(-25)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Previous</button>
+                        <button type="button" id="telNextBtn" onclick="changeTelPage(25)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Next</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 4: FEDERATED LEARNING ROUNDS & EVALUATION PLOTS          -->
+        <!-- =============================================================== -->
+        <section id="sec-federated" class="app-section space-y-6" hidden>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Federated Learning Coordinator Console (`fl_rounds` table)</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Trigger a live collaborative <strong>FedAgri-Opt</strong> training round across online edge nodes with (&epsilon;=2.5)-DP &amp; 8-bit quantization.</p>
+                    </div>
+                    <button type="button" id="runFlBtn" onclick="runLiveFlRound()" class="min-h-[44px] bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
+                        ⚡ Run Live Federated Round Now
+                    </button>
+                </div>
+
+                <div tabindex="0" role="region" aria-labelledby="fl-rounds-caption" class="table-wrapper">
+                    <table class="data-table responsive-cards text-xs text-left">
+                        <caption id="fl-rounds-caption" class="sr-only">Federated Learning round logs</caption>
+                        <thead>
+                            <tr class="text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-2.5 px-3">Round #</th>
+                                <th class="py-2.5 px-3">Algorithm</th>
+                                <th class="py-2.5 px-3">Train Loss</th>
+                                <th class="py-2.5 px-3">Test RMSE</th>
+                                <th class="py-2.5 px-3">Test R²</th>
+                                <th class="py-2.5 px-3">Uplink (KB)</th>
+                                <th class="py-2.5 px-3">Nodes</th>
+                                <th class="py-2.5 px-3">Executed At</th>
+                            </tr>
+                        </thead>
+                        <tbody id="flRoundsBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Research Plots Gallery with Accessible Tabs -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                <div class="pb-3 border-b border-slate-100">
+                    <h3 class="text-base font-bold text-slate-900">Research Evaluation Charts</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">High-resolution scientific evaluation plots generated from model benchmarks</p>
+                </div>
+
+                <div class="tabs">
+                    <div role="tablist" aria-label="Research Evaluation Plots" class="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
+                        <button type="button" role="tab" id="tab_p1" aria-selected="true" onclick="selectPlotTab('p1')" class="flex-none px-4 py-2 text-xs font-bold rounded-lg transition">1. Convergence Curve</button>
+                        <button type="button" role="tab" id="tab_p2" aria-selected="false" onclick="selectPlotTab('p2')" class="flex-none px-4 py-2 text-xs font-bold rounded-lg transition">2. Predicted vs Actual</button>
+                        <button type="button" role="tab" id="tab_p3" aria-selected="false" onclick="selectPlotTab('p3')" class="flex-none px-4 py-2 text-xs font-bold rounded-lg transition">3. Benchmark Trade-off</button>
+                    </div>
+                    <div id="panel_p1" role="tabpanel" aria-labelledby="tab_p1" tabindex="0" class="pt-4">
+                        <div class="flex justify-center bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                            <img src="/outputs/convergence_curve.png" alt="Validation RMSE convergence across federated communication rounds" class="max-h-[480px] w-auto rounded-lg">
+                        </div>
+                    </div>
+                    <div id="panel_p2" role="tabpanel" aria-labelledby="tab_p2" hidden class="pt-4">
+                        <div class="flex justify-center bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                            <img src="/outputs/predicted_vs_actual.png" alt="Predicted vs Actual crop yield scatter parity chart" class="max-h-[480px] w-auto rounded-lg">
+                        </div>
+                    </div>
+                    <div id="panel_p3" role="tabpanel" aria-labelledby="tab_p3" hidden class="pt-4">
+                        <div class="flex justify-center bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                            <img src="/outputs/model_comparison.png" alt="Model performance and communication payload benchmark comparison" class="max-h-[480px] w-auto rounded-lg">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-300 py-5 border-t border-slate-800 text-center text-xs">
+        <p>AgriFed-Yield Collaborative Framework &copy; 2026 &bull; Department of Computer Science and Engineering, Panimalar Engineering College.</p>
+        <p class="mt-1 text-slate-400">SRI HARSITHA DN &bull; SOWMYA U &bull; Guides: Mrs. Bhalashri Sethuraman &amp; Dr. Subedha V</p>
+    </footer>
+
+    <!-- =============================================================== -->
+    <!-- NATIVE DIALOG MODALS                                            -->
+    <!-- =============================================================== -->
+
+    <!-- Modal 1: Register New Farm Node -->
+    <dialog id="addFarmDialog" closedby="any" aria-labelledby="addFarmTitle">
+        <div class="p-6 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h1 id="addFarmTitle" class="text-base font-bold text-slate-900">Register New Edge Farm Node</h1>
+                <button type="button" onclick="closeModal('addFarmDialog')" aria-label="Close modal" class="text-slate-500 hover:text-slate-900 font-bold text-lg px-2">&times;</button>
+            </div>
+            <form id="addFarmForm" class="space-y-3" onsubmit="submitNewFarm(event)">
+                <div>
+                    <label for="new_node_code" class="block text-xs font-bold text-slate-700 mb-1">Unique Node Code *</label>
+                    <input type="text" id="new_node_code" required placeholder="e.g. Farm_6_Erode" autofocus class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="new_region_name" class="block text-xs font-bold text-slate-700 mb-1">Agro Zone *</label>
+                        <input type="text" id="new_region_name" required placeholder="e.g. Bhavani Basin" class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="new_district" class="block text-xs font-bold text-slate-700 mb-1">District *</label>
+                        <input type="text" id="new_district" required placeholder="e.g. Erode" class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="new_lat" class="block text-xs font-bold text-slate-700 mb-1">Latitude *</label>
+                        <input type="number" step="0.0001" id="new_lat" required value="11.3410" class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="new_lng" class="block text-xs font-bold text-slate-700 mb-1">Longitude *</label>
+                        <input type="number" step="0.0001" id="new_lng" required value="77.7172" class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label for="new_crop" class="block text-xs font-bold text-slate-700 mb-1">Primary Crop</label>
+                    <select id="new_crop" class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                        <option value="Rice">Rice</option>
+                        <option value="Wheat">Wheat</option>
+                        <option value="Maize">Maize</option>
+                        <option value="Cotton">Cotton</option>
+                        <option value="Sugarcane">Sugarcane</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('addFarmDialog')" class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Cancel</button>
+                    <button type="submit" class="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Save Farm Node</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Modal 2: Log New Edge Telemetry -->
+    <dialog id="addTelemetryDialog" closedby="any" aria-labelledby="addTelemetryTitle">
+        <div class="p-6 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h1 id="addTelemetryTitle" class="text-base font-bold text-slate-900">Log Edge Sensor Telemetry</h1>
+                <button type="button" onclick="closeModal('addTelemetryDialog')" aria-label="Close modal" class="text-slate-500 hover:text-slate-900 font-bold text-lg px-2">&times;</button>
+            </div>
+            <form id="addTelemetryForm" class="space-y-3" onsubmit="submitNewTelemetry(event)">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="tel_node" class="block text-xs font-bold text-slate-700 mb-1">Farm Node *</label>
+                        <select id="tel_node" autofocus class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            <option value="Farm_1_Thanjavur">Farm_1_Thanjavur</option>
+                            <option value="Farm_2_Coimbatore">Farm_2_Coimbatore</option>
+                            <option value="Farm_3_Madurai">Farm_3_Madurai</option>
+                            <option value="Farm_4_Salem">Farm_4_Salem</option>
+                            <option value="Farm_5_Tirunelveli">Farm_5_Tirunelveli</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tel_crop" class="block text-xs font-bold text-slate-700 mb-1">Crop *</label>
+                        <select id="tel_crop" class="w-full min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            <option value="Rice">Rice</option>
+                            <option value="Wheat">Wheat</option>
+                            <option value="Maize">Maize</option>
+                            <option value="Cotton">Cotton</option>
+                            <option value="Sugarcane">Sugarcane</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    <div>
+                        <label for="tel_n" class="block text-xs font-bold text-slate-700 mb-1">N</label>
+                        <input type="number" step="0.1" id="tel_n" required value="95" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label for="tel_p" class="block text-xs font-bold text-slate-700 mb-1">P</label>
+                        <input type="number" step="0.1" id="tel_p" required value="48" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label for="tel_k" class="block text-xs font-bold text-slate-700 mb-1">K</label>
+                        <input type="number" step="0.1" id="tel_k" required value="58" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label for="tel_ph" class="block text-xs font-bold text-slate-700 mb-1">pH</label>
+                        <input type="number" step="0.1" id="tel_ph" required value="6.8" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="tel_temp" class="block text-xs font-bold text-slate-700 mb-1">Temp (°C)</label>
+                        <input type="number" step="0.1" id="tel_temp" required value="29.0" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label for="tel_hum" class="block text-xs font-bold text-slate-700 mb-1">Hum (%)</label>
+                        <input type="number" step="0.1" id="tel_hum" required value="74.0" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label for="tel_rain" class="block text-xs font-bold text-slate-700 mb-1">Rain (mm)</label>
+                        <input type="number" step="1" id="tel_rain" required value="1100" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-2.5 text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="tel_area" class="block text-xs font-bold text-slate-700 mb-1">Area (Ha)</label>
+                        <input type="number" step="0.1" id="tel_area" required value="3.0" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-3 text-sm">
+                    </div>
+                    <div>
+                        <label for="tel_yield" class="block text-xs font-bold text-slate-700 mb-1">Observed Yield (kg/ha)</label>
+                        <input type="number" step="0.1" id="tel_yield" placeholder="Optional" class="w-full min-h-[42px] border border-slate-300 rounded-xl px-3 text-sm">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('addTelemetryDialog')" class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Cancel</button>
+                    <button type="submit" class="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Store Locally</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Modal 3: Delete Confirmation -->
+    <dialog id="deleteConfirmDialog" closedby="any" aria-labelledby="deleteTitle">
+        <div class="p-6 space-y-4">
+            <h1 id="deleteTitle" class="text-base font-bold text-slate-900">Delete Saved Prediction?</h1>
+            <p class="text-xs text-slate-600">This removes the prediction record permanently from the SQLite database.</p>
+            <form method="dialog" class="flex justify-end gap-2 pt-2">
+                <button value="cancel" autofocus class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Cancel</button>
+                <button value="delete" class="min-h-[42px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Delete Record</button>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Application Script -->
+    <script>
+        let cachedFarms = [];
+        let telOffset = 0;
+        let pendingDeleteId = null;
+        let mapInstance = null;
+        let mapMarkers = [];
+
+        function showToast(message) {
+            const toast = document.getElementById('globalToast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        // Section navigation (Updates aria-current="page" and views cleanly)
+        function switchSection(sectionId) {
+            document.querySelectorAll('.app-section').forEach(sec => {
+                sec.hidden = sec.id !== `sec-${sectionId}`;
+            });
+            document.querySelectorAll('.nav-link').forEach(btn => {
+                if (btn.dataset.section === sectionId) {
+                    btn.setAttribute('aria-current', 'page');
+                } else {
+                    btn.removeAttribute('aria-current');
+                }
+            });
+            const menu = document.getElementById('site-menu');
+            if (menu && menu.matches(':popover-open') && typeof menu.hidePopover === 'function') {
+                menu.hidePopover();
+            }
+            if (sectionId === 'farms') {
+                setTimeout(() => initOrRefreshMap(), 80);
+            } else if (sectionId === 'database') {
+                loadPredictions();
+                loadTelemetry(telOffset);
+            } else if (sectionId === 'federated') {
+                loadFlRounds();
+            }
+        }
+
+        // Accessible Plot Tabs
+        function selectPlotTab(plotKey) {
+            ['p1', 'p2', 'p3'].forEach(k => {
+                const tab = document.getElementById(`tab_${k}`);
+                const panel = document.getElementById(`panel_${k}`);
+                const active = k === plotKey;
+                tab.setAttribute('aria-selected', String(active));
+                panel.hidden = !active;
+                if (active) panel.setAttribute('tabindex', '0');
+                else panel.removeAttribute('tabindex');
+            });
+        }
+
+        // Responsive Navbar layout watcher
+        function syncNavbarWidth() {
+            const header = document.getElementById('siteHeader');
+            const inner = header.querySelector('.header-inner');
+            const menu = document.getElementById('site-menu');
+            header.classList.add('is-wide');
+            const fits = inner.scrollWidth <= inner.clientWidth;
+            header.classList.toggle('is-wide', fits);
+            if (fits) menu.removeAttribute('popover');
+            else menu.setAttribute('popover', 'auto');
+        }
+        window.addEventListener('resize', syncNavbarWidth);
+
+        // Native Dialog helpers + light-dismiss fallback
+        function openModal(id) {
+            document.getElementById(id).showModal();
+        }
+        function closeModal(id) {
+            document.getElementById(id).close('');
+        }
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (e, d) => {
+                const r = d.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            document.querySelectorAll('dialog[closedby="any"]').forEach(d => {
+                let pressedOutside = false;
+                d.addEventListener('pointerdown', e => { pressedOutside = outside(e, d); });
+                d.addEventListener('pointerup', e => { if (pressedOutside && outside(e, d)) d.close(''); });
+            });
+        }
+
+        // Load Dashboard KPI Summary
+        async function loadSummary() {
+            const res = await fetch('/api/summary');
+            const data = await res.json();
+            if (data.status !== 'success') return;
+            const s = data.summary;
+            document.getElementById('kpiNodes').textContent = `${s.online_nodes} / ${s.total_nodes} Online`;
+            document.getElementById('kpiTelemetry').textContent = Number(s.total_telemetry).toLocaleString();
+            document.getElementById('kpiPredictions').textContent = Number(s.total_predictions).toLocaleString();
+            if (s.latest_round) {
+                document.getElementById('kpiR2').textContent = Number(s.latest_round.test_r2).toFixed(4);
+                document.getElementById('kpiRmse').textContent = `RMSE: ${s.latest_round.test_rmse} kg/ha (R${s.latest_round.round_number})`;
+            }
+        }
+
+        // Populate Farm Nodes dropdowns, table, and Leaflet map
+        async function loadFarms() {
+            const res = await fetch('/api/farms');
+            const data = await res.json();
+            if (data.status !== 'success') return;
+            cachedFarms = data.items;
+
+            // Update farm node select dropdowns
+            ['node_code', 'tel_node', 'telNodeFilter'].forEach(selId => {
+                const sel = document.getElementById(selId);
+                if (!sel) return;
+                const current = sel.value;
+                sel.innerHTML = '';
+                if (selId === 'telNodeFilter') {
+                    const optAll = document.createElement('option');
+                    optAll.value = '';
+                    optAll.textContent = 'All Nodes';
+                    sel.appendChild(optAll);
+                }
+                cachedFarms.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f.node_code;
+                    opt.textContent = `${f.node_code} (${f.district})`;
+                    sel.appendChild(opt);
+                });
+                if (current) sel.value = current;
+            });
+
+            // Render Farm Nodes Table safely
+            const tbody = document.getElementById('farmNodesBody');
+            tbody.innerHTML = '';
+            cachedFarms.forEach(f => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+
+                const th = document.createElement('th');
+                th.className = 'py-2.5 px-3 font-bold text-slate-900';
+                th.textContent = f.node_code;
+                tr.appendChild(th);
+
+                const cells = [
+                    ['Agro Zone', `${f.region_name} (${f.district})`],
+                    ['Coords', `${Number(f.latitude).toFixed(2)}, ${Number(f.longitude).toFixed(2)}`],
+                    ['Crop', f.default_crop],
+                    ['Records', Number(f.local_records_count).toLocaleString()],
+                    ['Avg Yield', `${Math.round(f.avg_historical_yield).toLocaleString()} kg/ha`],
+                    ['Status', f.status]
+                ];
+                cells.forEach(([label, text]) => {
+                    const td = document.createElement('td');
+                    td.className = 'py-2.5 px-3 text-slate-700';
+                    td.setAttribute('data-label', label);
+                    if (label === 'Status') {
+                        const badge = document.createElement('span');
+                        badge.className = f.status === 'Online'
+                            ? 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800'
+                            : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700';
+                        badge.textContent = f.status;
+                        td.appendChild(badge);
+                    } else {
+                        td.textContent = text;
+                    }
+                    tr.appendChild(td);
+                });
+
+                const tdAction = document.createElement('td');
+                tdAction.className = 'py-2.5 px-3 flex gap-1.5';
+                tdAction.setAttribute('data-label', 'Action');
+
+                const loadBtn = document.createElement('button');
+                loadBtn.type = 'button';
+                loadBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold';
+                loadBtn.textContent = 'Use';
+                loadBtn.onclick = () => {
+                    document.getElementById('node_code').value = f.node_code;
+                    applyNodePreset(f.node_code);
+                    switchSection('predictor');
+                };
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold';
+                toggleBtn.textContent = f.status === 'Online' ? 'Pause' : 'Resume';
+                toggleBtn.onclick = () => toggleFarmNode(f.id);
+
+                tdAction.append(loadBtn, toggleBtn);
+                tr.appendChild(tdAction);
+                tbody.appendChild(tr);
+            });
+
+            if (mapInstance) initOrRefreshMap();
+        }
+
+        function applyNodePreset(nodeCode) {
+            const farm = cachedFarms.find(x => x.node_code === nodeCode);
+            if (!farm) return;
+            document.getElementById('crop').value = farm.default_crop;
+            document.getElementById('ph').value = Number(farm.avg_ph).toFixed(1);
+            document.getElementById('ph_val').textContent = Number(farm.avg_ph).toFixed(1);
+            document.getElementById('temp').value = Number(farm.avg_temp).toFixed(1);
+            document.getElementById('temp_val').textContent = `${Number(farm.avg_temp).toFixed(1)} °C`;
+            document.getElementById('hum').value = Math.round(farm.avg_humidity);
+            document.getElementById('hum_val').textContent = `${Math.round(farm.avg_humidity)} %`;
+            document.getElementById('rain').value = Math.round(farm.avg_rainfall);
+            document.getElementById('rain_val').textContent = `${Math.round(farm.avg_rainfall)} mm`;
+            triggerPrediction(false);
+        }
+
+        async function toggleFarmNode(nodeId) {
+            const res = await fetch(`/api/farms/${nodeId}/toggle`, { method: 'PATCH' });
+            const data = await res.json();
+            if (data.status === 'success') {
+                showToast(`${data.item.node_code} is now ${data.item.status}`);
+                await Promise.all([loadFarms(), loadSummary()]);
+            }
+        }
+
+        async function submitNewFarm(e) {
+            e.preventDefault();
+            const payload = {
+                node_code: document.getElementById('new_node_code').value,
+                region_name: document.getElementById('new_region_name').value,
+                district: document.getElementById('new_district').value,
+                latitude: document.getElementById('new_lat').value,
+                longitude: document.getElementById('new_lng').value,
+                default_crop: document.getElementById('new_crop').value
+            };
+            const res = await fetch('/api/farms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                closeModal('addFarmDialog');
+                document.getElementById('addFarmForm').reset();
+                showToast(`Registered ${data.item.node_code} to SQLite DB`);
+                await Promise.all([loadFarms(), loadSummary()]);
+            } else {
+                showToast(`Error: ${data.message}`);
+            }
+        }
+
+        // Interactive Leaflet Regional Map
+        function initOrRefreshMap() {
+            if (typeof L === 'undefined') {
+                document.getElementById('mapFallbackNote').classList.remove('hidden');
+                return;
+            }
+            if (!mapInstance) {
+                mapInstance = L.map('farmMap').setView([10.5, 78.2], 7);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(mapInstance);
+            } else {
+                mapInstance.invalidateSize();
+            }
+            mapMarkers.forEach(m => mapInstance.removeLayer(m));
+            mapMarkers = [];
+
+            cachedFarms.forEach(f => {
+                const marker = L.circleMarker([f.latitude, f.longitude], {
+                    radius: 10,
+                    color: f.status === 'Online' ? '#047857' : '#64748b',
+                    fillColor: f.status === 'Online' ? '#10b981' : '#94a3b8',
+                    fillOpacity: 0.85,
+                    weight: 2
+                }).addTo(mapInstance);
+
+                const popupEl = document.createElement('div');
+                popupEl.className = 'text-xs space-y-1';
+                const strong = document.createElement('strong');
+                strong.textContent = `${f.node_code} (${f.district})`;
+                const info = document.createElement('div');
+                info.textContent = `${f.region_name} • ${f.default_crop} • ${f.local_records_count} logs`;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'mt-1 px-2 py-1 bg-emerald-700 text-white rounded font-bold';
+                btn.textContent = 'Predict for this Farm';
+                btn.onclick = () => {
+                    document.getElementById('node_code').value = f.node_code;
+                    applyNodePreset(f.node_code);
+                    switchSection('predictor');
+                };
+                popupEl.append(strong, info, btn);
+                marker.bindPopup(popupEl);
+                mapMarkers.push(marker);
+            });
+        }
+
+        // Prediction Submit & Recent Table
+        document.getElementById('predictionForm').addEventListener('submit', e => {
+            e.preventDefault();
+            triggerPrediction(true);
+        });
+
+        async function triggerPrediction(saveToDb) {
+            const btn = document.getElementById('predictSubmitBtn');
+            const badge = document.getElementById('statusBadge');
+            badge.textContent = 'Computing Edge Inference...';
+            if (saveToDb) btn.disabled = true;
+
+            const payload = {
+                farmer_name: document.getElementById('farmer_name').value,
+                node_code: document.getElementById('node_code').value,
+                crop: document.getElementById('crop').value,
+                n: document.getElementById('n').value,
+                p: document.getElementById('p').value,
+                k: document.getElementById('k').value,
+                ph: document.getElementById('ph').value,
+                temp: document.getElementById('temp').value,
+                hum: document.getElementById('hum').value,
+                rain: document.getElementById('rain').value,
+                area: document.getElementById('area').value,
+                save: saveToDb
+            };
+
+            try {
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    document.getElementById('yieldRate').innerHTML = `${Number(data.yield_kgha).toLocaleString()} <span class="text-base font-medium text-emerald-700">kg/ha</span>`;
+                    document.getElementById('totalTons').innerHTML = `${Number(data.total_tons).toLocaleString()} <span class="text-base font-medium text-blue-700">Metric Tons</span>`;
+                    document.getElementById('areaEcho').textContent = `Estimated for ${payload.area} Hectares (${payload.crop} @ ${payload.node_code})`;
+
+                    const advList = document.getElementById('advisoryList');
+                    advList.innerHTML = '';
+                    data.advisory.forEach(item => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        advList.appendChild(li);
+                    });
+
+                    badge.textContent = saveToDb ? 'Saved to SQLite DB' : 'Preview Updated';
+                    if (saveToDb) {
+                        showToast(`Saved ${data.crop} prediction (${data.yield_kgha} kg/ha) to SQLite DB`);
+                        await Promise.all([loadPredictions(), loadSummary()]);
+                    }
+                } else {
+                    badge.textContent = data.message || 'Validation Error';
+                }
+            } catch (err) {
+                console.error(err);
+                badge.textContent = 'Inference Error';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function loadPredictions() {
+            const search = encodeURIComponent(document.getElementById('predSearch')?.value || '');
+            const crop = encodeURIComponent(document.getElementById('predCropFilter')?.value || '');
+            const res = await fetch(`/api/predictions?search=${search}&crop=${crop}&limit=100`);
+            const data = await res.json();
+            if (data.status !== 'success') return;
+
+            // 1. Update Recent Preview (top 5)
+            const recentBody = document.getElementById('recentPredictionsBody');
+            recentBody.innerHTML = '';
+            data.items.slice(0, 5).forEach(r => {
+                const tr = document.createElement('tr');
+                const th = document.createElement('th');
+                th.className = 'py-2 px-3 font-semibold text-slate-900';
+                th.textContent = r.farmer_name;
+                tr.appendChild(th);
+                [
+                    ['Node', r.node_code],
+                    ['Crop', r.crop],
+                    ['Yield', `${Number(r.predicted_yield_kgha).toLocaleString()}`],
+                    ['Total', `${r.total_tons} t`]
+                ].forEach(([lbl, val]) => {
+                    const td = document.createElement('td');
+                    td.className = 'py-2 px-3 text-slate-700';
+                    td.setAttribute('data-label', lbl);
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                recentBody.appendChild(tr);
+            });
+
+            // 2. Update Full DB Table
+            const fullBody = document.getElementById('predictionsTableBody');
+            fullBody.innerHTML = '';
+            data.items.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                const th = document.createElement('th');
+                th.className = 'py-2.5 px-3 font-semibold text-slate-900';
+                th.textContent = `#${r.id} • ${String(r.created_at).slice(0, 16)}`;
+                tr.appendChild(th);
+
+                const cols = [
+                    ['Staff', r.farmer_name],
+                    ['Edge Node', r.node_code],
+                    ['Crop', r.crop],
+                    ['NPK & pH', `${r.nitrogen}/${r.phosphorus}/${r.potassium} • pH ${r.soil_ph}`],
+                    ['Area', `${r.area_hectares} Ha`],
+                    ['Yield', `${Number(r.predicted_yield_kgha).toLocaleString()} kg/ha`],
+                    ['Total', `${r.total_tons} Tons`]
+                ];
+                cols.forEach(([lbl, val]) => {
+                    const td = document.createElement('td');
+                    td.className = 'py-2.5 px-3 text-slate-700';
+                    td.setAttribute('data-label', lbl);
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+
+                const tdDel = document.createElement('td');
+                tdDel.className = 'py-2.5 px-3';
+                tdDel.setAttribute('data-label', 'Action');
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold border border-red-200';
+                delBtn.textContent = 'Delete';
+                delBtn.onclick = () => confirmDeletePrediction(r.id);
+                tdDel.appendChild(delBtn);
+                tr.appendChild(tdDel);
+                fullBody.appendChild(tr);
+            });
+        }
+
+        function confirmDeletePrediction(predId) {
+            pendingDeleteId = predId;
+            const d = document.getElementById('deleteConfirmDialog');
+            d.showModal();
+        }
+        document.getElementById('deleteConfirmDialog').addEventListener('close', async (e) => {
+            const d = e.target;
+            const choice = d.returnValue;
+            d.returnValue = '';
+            if (choice === 'delete' && pendingDeleteId !== null) {
+                const res = await fetch(`/api/predictions/${pendingDeleteId}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showToast(`Deleted prediction #${pendingDeleteId}`);
+                    await Promise.all([loadPredictions(), loadSummary()]);
+                }
+            }
+            pendingDeleteId = null;
+        });
+
+        // Telemetry Logs Pagination & Submission
+        async function loadTelemetry(offset) {
+            telOffset = Math.max(0, offset);
+            const nodeCode = encodeURIComponent(document.getElementById('telNodeFilter').value);
+            const res = await fetch(`/api/telemetry?node_code=${nodeCode}&limit=25&offset=${telOffset}`);
+            const data = await res.json();
+            if (data.status !== 'success') return;
+
+            document.getElementById('telemetryCountInfo').textContent =
+                `Showing ${telOffset + 1}–${Math.min(telOffset + 25, data.total)} of ${Number(data.total).toLocaleString()} records`;
+
+            const tbody = document.getElementById('telemetryTableBody');
+            tbody.innerHTML = '';
+            data.items.forEach(t => {
+                const tr = document.createElement('tr');
+                const th = document.createElement('th');
+                th.className = 'py-2 px-3 font-semibold text-slate-900';
+                th.textContent = `#${t.id}`;
+                tr.appendChild(th);
+
+                [
+                    ['Node', t.node_code],
+                    ['Crop', t.crop],
+                    ['NPK', `${t.nitrogen} / ${t.phosphorus} / ${t.potassium}`],
+                    ['pH', t.soil_ph],
+                    ['Weather', `${t.temperature_c}°C • ${t.humidity_pct}% • ${t.rainfall_mm}mm`],
+                    ['Yield', t.yield_kg_per_ha ? `${t.yield_kg_per_ha} kg/ha` : 'Pending Harvest'],
+                    ['Source', t.source]
+                ].forEach(([lbl, val]) => {
+                    const td = document.createElement('td');
+                    td.className = 'py-2 px-3 text-slate-700';
+                    td.setAttribute('data-label', lbl);
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+        function changeTelPage(delta) {
+            loadTelemetry(telOffset + delta);
+        }
+
+        async function submitNewTelemetry(e) {
+            e.preventDefault();
+            const payload = {
+                node_code: document.getElementById('tel_node').value,
+                crop: document.getElementById('tel_crop').value,
+                n: document.getElementById('tel_n').value,
+                p: document.getElementById('tel_p').value,
+                k: document.getElementById('tel_k').value,
+                ph: document.getElementById('tel_ph').value,
+                temp: document.getElementById('tel_temp').value,
+                hum: document.getElementById('tel_hum').value,
+                rain: document.getElementById('tel_rain').value,
+                area: document.getElementById('tel_area').value,
+                yield_kg_per_ha: document.getElementById('tel_yield').value || null
+            };
+            const res = await fetch('/api/telemetry', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                closeModal('addTelemetryDialog');
+                showToast(`Logged sensor telemetry #${data.item.id} to ${payload.node_code}`);
+                await Promise.all([loadTelemetry(0), loadFarms(), loadSummary()]);
+            } else {
+                showToast(`Error: ${data.message}`);
+            }
+        }
+
+        // Federated Learning Rounds
+        async function loadFlRounds() {
+            const res = await fetch('/api/fl/rounds');
+            const data = await res.json();
+            if (data.status !== 'success') return;
+            const tbody = document.getElementById('flRoundsBody');
+            tbody.innerHTML = '';
+            data.items.forEach(r => {
+                const tr = document.createElement('tr');
+                const th = document.createElement('th');
+                th.className = 'py-2.5 px-3 font-bold text-emerald-800';
+                th.textContent = `Round ${r.round_number}`;
+                tr.appendChild(th);
+                [
+                    ['Algorithm', r.algorithm],
+                    ['Train Loss', Number(r.train_loss).toFixed(4)],
+                    ['Test RMSE', `${r.test_rmse} kg/ha`],
+                    ['Test R²', Number(r.test_r2).toFixed(4)],
+                    ['Uplink', `${r.uplink_kb} KB`],
+                    ['Nodes', `${r.participating_nodes} Active`],
+                    ['Time', String(r.executed_at).slice(0, 19)]
+                ].forEach(([lbl, val]) => {
+                    const td = document.createElement('td');
+                    td.className = 'py-2.5 px-3 text-slate-700';
+                    td.setAttribute('data-label', lbl);
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function runLiveFlRound() {
+            const btn = document.getElementById('runFlBtn');
+            btn.disabled = true;
+            btn.textContent = 'Running FedAgri-Opt Round...';
+            try {
+                const res = await fetch('/api/fl/run-round', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ dp_epsilon: 2.5 })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showToast(`FL Round ${data.round.round_number} complete! R²=${data.round.test_r2}, RMSE=${data.round.test_rmse}`);
+                    await Promise.all([loadFlRounds(), loadSummary(), loadFarms()]);
+                } else {
+                    showToast(`FL Error: ${data.message}`);
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '⚡ Run Live Federated Round Now';
+            }
+        }
+
+        // Initial Boot
+        window.addEventListener('DOMContentLoaded', async () => {
+            syncNavbarWidth();
+            await Promise.all([loadSummary(), loadFarms(), loadPredictions()]);
+            triggerPrediction(false);
+        });
+    </script>
+</body>
+</html>

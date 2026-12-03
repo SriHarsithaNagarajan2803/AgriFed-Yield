@@ -1,0 +1,20 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Runtime SQLite database (auto-created & seeded by db.init_db() from crop_yield_dataset.csv)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Virtual environments & env secrets
+.venv/
+venv/
+env/
+.env
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log

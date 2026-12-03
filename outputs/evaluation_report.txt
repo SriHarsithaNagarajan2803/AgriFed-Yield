@@ -1,0 +1,20 @@
+=================================================================
+   AGRIFED-YIELD: EVALUATION BENCHMARK SUMMARY REPORT
+=================================================================
+
+1. Model Performance (Test Set):
+   - Root Mean Squared Error (RMSE): 228.93 kg/ha
+   - Mean Absolute Error (MAE):       170.10 kg/ha
+   - Coefficient of Determination (R2): 0.9728
+
+2. Comparison with Baselines:
+   - Centralized Random Forest RMSE: 191.42 kg/ha (R2 = 0.9810)
+   - Standard FedAvg RMSE:           228.28 kg/ha (R2 = 0.9730)
+
+3. Privacy & Communication Efficiency:
+   - Differential Privacy:           (epsilon = 2.5, delta = 1e-5) [Active]
+   - Uplink Compression:            8-bit Stochastic Quantization
+   - Total AgriFed Payload:          0.00 MB
+   - Standard FedAvg Payload:        0.02 MB
+   - Communication Overhead Slashed: 72.0%
+=================================================================
